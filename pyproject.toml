@@ -1,0 +1,94 @@
+[project]
+name = "fastapi-service-template"
+version = "0.1.0"
+description = "Reference FastAPI service template (Clean Architecture, async SQLAlchemy 2.0)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "structlog>=24.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "testcontainers[postgres]>=4.9",
+    "httpx>=0.28",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "import-linter>=2.1",
+    "pre-commit>=3.8",
+]
+
+# --- Источник пакетов: внутренний Nexus OTP (а не публичный PyPI) -------------
+# native-tls + allow-insecure-host нужны для внутреннего Nexus (корпоративный TLS).
+# Креды (если Nexus за авторизацией) — через секреты UV_INDEX_NEXUS_USERNAME /
+# UV_INDEX_NEXUS_PASSWORD из CI. НЕ хардкодить креды здесь.
+[tool.uv]
+# Сервис, а не библиотека: ставим только зависимости, сам пакет app не «билдим»
+# (нужно для слоёв Docker — uv sync до COPY кода).
+package = false
+native-tls = true
+allow-insecure-host = ["nexus.isb"]
+
+[[tool.uv.index]]
+name = "nexus"
+url = "https://nexus.isb/repository/pypiorg-pypi-proxy/simple"
+default = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# --- Линтинг ------------------------------------------------------------------
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D",       # docstrings — не требуем в шаблоне (учебный код комментируем по смыслу)
+    "COM812",  # конфликтует с форматтером
+    "ISC001",  # конфликтует с форматтером
+    "TRY003",  # длинные сообщения в raise — ок для доменных ошибок
+    "EM101",   # строковый литерал прямо в raise — допускаем
+    "EM102",   # f-string прямо в raise — допускаем
+    "PLR0913", # много аргументов — у use_case/конструкторов бывает оправдано
+    "RUF001",  # неоднозначные символы (кириллица в строках/комментах)
+    "RUF002",
+    "RUF003",
+    "TC001",   # не гоним импорты в TYPE_CHECKING-блоки — читаемость важнее микро-оптимизации
+    "TC002",
+    "TC003",
+    "UP046",   # Generic[T] вместо PEP695 `class C[T]` — совместимость с pydantic+mypy плагином
+    "UP047",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN", "ARG", "PLR2004", "SLF001", "INP001", "PLC0415"]
+"alembic/**" = ["INP001", "ANN", "ARG", "ERA001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+# --- Типы ---------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ['^tests/', '^alembic/versions/']
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*"]
+ignore_missing_imports = true

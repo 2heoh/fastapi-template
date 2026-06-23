@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reference-шаблон FastAPI · обзор за 10 минут</title>
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#161b22; --panel:#1c2330;
+    --fg:#e6edf3; --muted:#8b949e; --line:#30363d;
+    --accent:#58a6ff; --accent2:#7ee787; --warn:#f0883e; --pink:#ff7b9c;
+    --mono:'JetBrains Mono','SF Mono',ui-monospace,Menlo,Consolas,monospace;
+    --sans:'Inter',-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--fg); font-family:var(--sans);
+    overflow:hidden; -webkit-font-smoothing:antialiased;
+  }
+  .deck{height:100vh; width:100vw; position:relative}
+  .slide{
+    position:absolute; inset:0; display:none;
+    flex-direction:column; justify-content:center;
+    padding:5vh 8vw; animation:fade .35s ease;
+  }
+  .slide.active{display:flex}
+  @keyframes fade{from{opacity:0; transform:translateY(12px)}to{opacity:1; transform:none}}
+
+  .kicker{color:var(--accent); font-family:var(--mono); font-size:.85rem;
+    letter-spacing:.18em; text-transform:uppercase; margin-bottom:1.1rem}
+  h1{font-size:clamp(2rem,4.6vw,3.6rem); line-height:1.08; font-weight:800; letter-spacing:-.02em}
+  h2{font-size:clamp(1.5rem,3.2vw,2.5rem); font-weight:800; letter-spacing:-.02em; margin-bottom:1.6rem}
+  h2 .dot{color:var(--accent)}
+  p.lead{font-size:clamp(1.05rem,1.7vw,1.4rem); color:var(--muted); margin-top:1.4rem; max-width:60ch; line-height:1.5}
+  ul{list-style:none; display:flex; flex-direction:column; gap:1rem}
+  li{font-size:clamp(1rem,1.5vw,1.3rem); line-height:1.45; padding-left:1.7rem; position:relative}
+  li::before{content:"▸"; color:var(--accent); position:absolute; left:0; top:0}
+  li b{color:var(--fg)} li .m{color:var(--muted)}
+  .accent{color:var(--accent)} .green{color:var(--accent2)} .warn{color:var(--warn)} .pink{color:var(--pink)}
+  code,.mono{font-family:var(--mono)}
+  .pill{display:inline-block; font-family:var(--mono); font-size:.8rem; padding:.25em .7em;
+    border:1px solid var(--line); border-radius:999px; color:var(--muted); background:var(--bg2)}
+  .grid{display:grid; gap:1.1rem}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .cards3{grid-template-columns:repeat(3,1fr)}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1.3rem 1.4rem}
+  .card h3{font-size:1.05rem; margin-bottom:.5rem; display:flex; align-items:center; gap:.5rem}
+  .card p{color:var(--muted); font-size:.95rem; line-height:1.45}
+  .card .tag{font-family:var(--mono); font-size:.72rem; color:var(--accent)}
+  pre{background:#0a0e14; border:1px solid var(--line); border-radius:12px; padding:1.1rem 1.3rem;
+    font-family:var(--mono); font-size:clamp(.78rem,1.15vw,1rem); line-height:1.6; overflow:auto; color:#c9d1d9}
+  pre .c{color:#6e7681} pre .k{color:var(--pink)} pre .s{color:var(--accent2)} pre .f{color:var(--accent)}
+  .flow{display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; font-family:var(--mono);
+    font-size:clamp(.85rem,1.4vw,1.25rem); margin:1.2rem 0}
+  .flow .node{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:.55em .9em}
+  .flow .node.hl{border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset}
+  .flow .node.opt{border-style:dashed; color:var(--muted)}
+  .flow .arr{color:var(--muted)}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:2.4rem; align-items:start}
+  .two h3{font-size:1.1rem; margin-bottom:.9rem; color:var(--accent)}
+  .col-good h3{color:var(--accent2)} .col-bad h3{color:var(--warn)}
+  .small{font-size:.92rem; color:var(--muted); line-height:1.5}
+  .badge-row{display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1.6rem}
+
+  /* chrome */
+  .bar{position:fixed; bottom:0; left:0; right:0; height:4px; background:var(--bg2); z-index:50}
+  .bar > i{display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .3s}
+  .counter{position:fixed; bottom:18px; right:22px; font-family:var(--mono); font-size:.8rem; color:var(--muted); z-index:50}
+  .hint{position:fixed; bottom:18px; left:22px; font-family:var(--mono); font-size:.74rem; color:var(--line); z-index:50}
+  .nav{position:fixed; top:18px; right:22px; font-family:var(--mono); font-size:.74rem; color:var(--muted); z-index:50}
+  .title-wrap .meta{margin-top:2.2rem; display:flex; gap:1.4rem; flex-wrap:wrap; color:var(--muted); font-family:var(--mono); font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <!-- 1 -->
+  <section class="slide active title-wrap">
+    <div class="kicker">OTP · Python · reference template</div>
+    <h1>Reference-шаблон<br>FastAPI-сервисов</h1>
+    <p class="lead">Один скелет, один стиль, один Definition of Done — чтобы любой новый сервис начинался одинаково и читался одинаково, кем бы (и чем бы) он ни писался.</p>
+    <div class="meta">
+      <span>◷ ~10 минут</span>
+      <span>репо: python_template</span>
+      <span class="accent">ветки: main · example-complex</span>
+    </div>
+  </section>
+
+  <!-- 2: зачем -->
+  <section class="slide">
+    <div class="kicker">Зачем он нужен</div>
+    <h2>Цели шаблона<span class="dot">.</span></h2>
+    <ul>
+      <li><b>Единый стиль независимо от инструмента.</b> <span class="m">Claude Code, Codex, Cursor, человек — пишут в одной архитектуре. Правила собраны в <code>AGENTS.md</code>.</span></li>
+      <li><b>Быстрый старт.</b> <span class="m"><code>uv sync</code> → миграции → <code>uvicorn</code>. Конфиг, логирование, ошибки, health/ready, репозиторий — уже есть.</span></li>
+      <li><b>Предсказуемость.</b> <span class="m">Знаешь один сервис — знаешь все. Файл лежит там, где ждёшь; слой делает ровно то, что должен.</span></li>
+      <li><b>Качество по умолчанию.</b> <span class="m">ruff (ALL) · mypy --strict · import-linter · pytest — зашиты в проект и pre-commit hook.</span></li>
+    </ul>
+  </section>
+
+  <!-- 3: стек + DoD -->
+  <section class="slide">
+    <div class="kicker">Стек и контроль качества</div>
+    <h2>На чём и чем проверяем<span class="dot">.</span></h2>
+    <div class="grid cards">
+      <div class="card">
+        <h3>🧱 Стек</h3>
+        <p><span class="mono">uv · Python 3.12+ · FastAPI · async SQLAlchemy 2.0 · Alembic · Postgres</span></p>
+      </div>
+      <div class="card">
+        <h3>✅ Definition of Done</h3>
+        <p>Прогнать <b>перед</b> тем как считать готовым. Все четыре — зелёные, иначе не готово.</p>
+      </div>
+    </div>
+    <pre style="margin-top:1.4rem">
+<span class="f">uv run</span> ruff check app tests   <span class="c"># стиль (select ALL)</span>
+<span class="f">uv run</span> mypy app             <span class="c"># типы, strict</span>
+<span class="f">uv run</span> lint-imports         <span class="c"># контракты слоёв</span>
+<span class="f">uv run</span> pytest               <span class="c"># тесты</span></pre>
+  </section>
+
+  <!-- 4: архитектура поток -->
+  <section class="slide">
+    <div class="kicker">Архитектура</div>
+    <h2>Вертикальные слайсы<span class="dot">.</span></h2>
+    <p class="lead" style="margin-top:0">Каждая фича — самодостаточный слайс <code>app/modules/&lt;feature&gt;/</code>. Внутри — поток слоёв сверху вниз:</p>
+    <div class="flow">
+      <span class="node hl">router</span><span class="arr">→</span>
+      <span class="node hl">use_case</span><span class="arr">→</span>
+      <span class="node opt">(service)</span><span class="arr">→</span>
+      <span class="node">repository</span><span class="arr">→</span>
+      <span class="node">models (ORM)</span>
+    </div>
+    <div class="flow" style="margin-top:.2rem">
+      <span class="node">schemas (DTO)</span>
+      <span class="arr">·</span>
+      <span class="node">dependencies (DI через Annotated)</span>
+    </div>
+    <ul style="margin-top:1.4rem">
+      <li><b class="accent">core/</b> — инфраструктура. <span class="m">НЕ импортирует <code>app.modules.*</code> (проверяет import-linter).</span></li>
+      <li><b class="accent">Кросс-модульный доступ</b> — только через корень модуля: <code>from app.modules.accounts import ...</code>. <span class="m">Берём то, что модуль сам реэкспортит в <code>__init__.py</code>; не лезем в repository/models соседа.</span></li>
+    </ul>
+  </section>
+
+  <!-- 5: роли слоёв -->
+  <section class="slide">
+    <div class="kicker">Кто за что отвечает</div>
+    <h2>Роли слоёв<span class="dot">.</span></h2>
+    <div class="grid cards3">
+      <div class="card"><h3><span class="tag">HTTP</span> router</h3><p>Только маршруты, DI, сериализация. Ни бизнес-логики, ни SQL, ни знания про статус-коды.</p></div>
+      <div class="card"><h3><span class="tag">сценарий</span> use_case</h3><p>Один сценарий = класс с <code>async def execute()</code>. Основной дом бизнес-логики. Без импортов <code>fastapi</code>.</p></div>
+      <div class="card"><h3><span class="tag">опц.</span> service</h3><p>Связное доменное поведение или клиент внешней системы. Заводится по необходимости.</p></div>
+      <div class="card"><h3><span class="tag">SQL</span> repository</h3><p>Единственное место с SQL и <code>session</code>. Наследует <code>SqlAlchemyRepository</code>.</p></div>
+      <div class="card"><h3><span class="tag">данные</span> schemas / models</h3><p>DTO ≠ ORM. Наружу отдаём <b>DTO</b>, не ORM-модели.</p></div>
+      <div class="card"><h3><span class="tag">DI</span> dependencies</h3><p>Сборка зависимостей через <code>Annotated</code>. Роутер просит — DI приносит.</p></div>
+    </div>
+  </section>
+
+  <!-- 6: DI -->
+  <section class="slide">
+    <div class="kicker">Как слои соединяются</div>
+    <h2>Всё собирается через DI<span class="dot">.</span></h2>
+    <p class="lead" style="margin-top:0"><b class="accent">DI (Dependency Injection)</b> — как заказ кофе: ты не выращиваешь зёрна и не варишь сам, а просто говоришь «латте» и получаешь готовый. Роутер так же просит готовый use_case — а не собирает его руками.</p>
+    <div class="flow" style="margin-top:1.6rem">
+      <span class="node">session</span><span class="arr">→</span>
+      <span class="node">repository</span><span class="arr">→</span>
+      <span class="node">use_case</span><span class="arr">→</span>
+      <span class="node hl">роутер получает готовое</span>
+    </div>
+    <p class="small" style="margin:.4rem 0 1.4rem">Эту цепочку FastAPI собирает сам по «рецепту» из <code>dependencies.py</code>. Роутеру достаётся только результат:</p>
+<pre><span class="k">async def</span> <span class="f">create_item</span>(payload, use_case: CreateItemUseCaseDep):
+    <span class="k">await</span> use_case.<span class="f">execute</span>(payload)   <span class="c"># просто пользуемся, сборки нет</span></pre>
+    <ul style="margin-top:1.4rem; gap:.6rem">
+      <li class="small"><b>Сборка — в одном месте</b> (<code>dependencies.py</code>), не размазана по роутерам.</li>
+      <li class="small"><b>Легко тестировать:</b> подменил зависимость на заглушку — и всё.</li>
+    </ul>
+  </section>
+
+  <!-- 7: DI технически -->
+  <section class="slide">
+    <div class="kicker">DI · техническая сторона</div>
+    <h2>Как это работает под капотом<span class="dot">.</span></h2>
+    <ul style="gap:.85rem">
+      <li><b>Ленивый и на каждый запрос.</b> <span class="m">Зависимость вызывается, только когда дёрнули эндпоинт, который её просит — не на старте приложения. Каждый HTTP-запрос = свежая сборка цепочки.</span></li>
+      <li><b>Кэш в пределах одного запроса.</b> <span class="m">Если зависимость нужна в нескольких местах одного запроса — FastAPI вызовет её <b>один раз</b> и переиспользует (<code>use_cache=True</code> по умолчанию; можно выключить).</span></li>
+      <li><b>Setup/teardown через <code>yield</code>.</b> <span class="m">Код до <code>yield</code> — на входе, после — когда ответ уже отдан. Так живёт сессия БД:</span></li>
+    </ul>
+<pre style="margin-top:1rem"><span class="k">async def</span> <span class="f">get_session</span>():        <span class="c"># одна сессия на запрос</span>
+    <span class="k">async with</span> sessionmaker() <span class="k">as</span> session:
+        <span class="k">try</span>:
+            <span class="k">yield</span> session          <span class="c"># ← отдали в use_case/repository</span>
+        <span class="k">except</span> Exception:
+            <span class="k">await</span> session.<span class="f">rollback</span>()  <span class="c"># ошибка → откат</span>
+        <span class="k">else</span>:
+            <span class="k">await</span> session.<span class="f">commit</span>()    <span class="c"># успех → коммит</span></pre>
+    <p class="small" style="margin-top:1.1rem"><b>Scope = запрос, не синглтон.</b> Долгоживущее (<code>engine</code>, <code>sessionmaker</code>) держим сами — ленивые синглтоны + закрытие в <code>lifespan</code>. Зависимости бывают и sync, и async.</p>
+  </section>
+
+  <!-- 8: use_case vs service -->
+  <section class="slide">
+    <div class="kicker">Главный вопрос на практике</div>
+    <h2>Бизнес-логика: use_case или service?<span class="dot">.</span></h2>
+    <div class="two">
+      <div class="col-good">
+        <h3>По умолчанию — в use_case</h3>
+        <p class="small">Простой CRUD сервиса не требует — логика прямо в use_case. Начинай отсюда всегда.</p>
+      </div>
+      <div class="col-bad">
+        <h3>service заводи ТОЛЬКО когда</h3>
+        <ul style="gap:.6rem">
+          <li class="small">логика нужна <b>нескольким</b> use_case'ам, <b>или</b></li>
+          <li class="small">это <b>связное доменное поведение</b> <span class="m">(напр. движение денег — <code>AccountsService</code>)</span>, <b>или</b></li>
+          <li class="small">это <b>клиент внешней системы</b> <span class="m">(агент, S3, брокер)</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="lead">Не плоди один <code>FooService</code> на 30 методов — это бог-объект. <span class="warn">service — класс, который зовут use_case'ы.</span></p>
+  </section>
+
+  <!-- 7: ошибки -->
+  <section class="slide">
+    <div class="kicker">Обработка ошибок</div>
+    <h2>Один хендлер, общие ошибки<span class="dot">.</span></h2>
+    <ul>
+      <li><b>Бизнес-код бросает <code class="pink">AppError</code></b> (или наследника из <code>core/exceptions.py</code>). <span class="m">Один глобальный хендлер маппит в HTTP. Роутеры не знают про статус-коды.</span></li>
+      <li><b>Начинай с общих.</b> <span class="m"><code>NotFoundError("item", id)</code> → 404. Готовое из core покрывает 90% случаев.</span></li>
+      <li><b>Подкласс — только под доменный смысл.</b> <span class="m">Напр. <code>InsufficientFundsError</code>. Нет нового смысла — нет нового класса.</span></li>
+    </ul>
+    <pre style="margin-top:1.6rem">
+<span class="c"># use_case</span>
+<span class="k">if</span> item <span class="k">is</span> <span class="k">None</span>:
+    <span class="k">raise</span> <span class="f">NotFoundError</span>(<span class="s">"item"</span>, item_id)   <span class="c"># → 404, без if-ов в роутере</span></pre>
+  </section>
+
+  <!-- 9: как читать -->
+  <section class="slide">
+    <div class="kicker">Как читать код</div>
+    <h2>Маршрут чтения<span class="dot">.</span></h2>
+    <ul>
+      <li><b>Сверху вниз по слою.</b> <span class="m">Точка входа → <code>app/main.py</code> (create_app, health/ready, подключение роутеров).</span></li>
+      <li><b>Фичу читай вертикально.</b> <span class="m"><code>router</code> → <code>use_case</code> → <code>repository</code>. Имя файла = роль слоя (<code>repository.py</code>, <code>schemas.py</code>…). Исключение — папка <code>use_cases/</code>: там роль задаёт папка, а каждый файл = один сценарий (<code>create_item.py</code>).</span></li>
+      <li><b>«Где SQL?»</b> <span class="m">Всегда в <code>repository</code>. Больше нигде.</span></li>
+      <li><b>«Где бизнес-правило?»</b> <span class="m">В <code>use_case</code> (или <code>service</code>, если он есть).</span></li>
+      <li><b>«Что отдаём наружу?»</b> <span class="m"><code>schemas</code> (DTO), не ORM.</span></li>
+    </ul>
+  </section>
+
+  <!-- 10: как писать / о чём думать -->
+  <section class="slide">
+    <div class="kicker">Как писать код</div>
+    <h2>О чём думать / о чём НЕ думать<span class="dot">.</span></h2>
+    <p class="lead" style="margin-top:0">Шаблон уже принял рутинные решения — твоя голова свободна под бизнес-логику.</p>
+    <div class="two" style="margin-top:1.4rem">
+      <div class="col-good">
+        <h3>🧠 Думаешь сам — на каждую фичу</h3>
+        <ul style="gap:.75rem">
+          <li class="small"><b>В каком я слое</b> <span class="m">— и не делаю ли чужую работу (роутер без логики, SQL только в repository)</span></li>
+          <li class="small"><b>Какое бизнес-правило</b> <span class="m">— и где ему место: use_case или service</span></li>
+          <li class="small"><b>Что отдаю наружу</b> <span class="m">— DTO (schemas), не ORM-модель</span></li>
+          <li class="small"><b>Какую ошибку бросить</b> <span class="m">— общую или доменную</span></li>
+        </ul>
+      </div>
+      <div class="col-good" style="--accent2:#58a6ff">
+        <h3 style="color:#58a6ff">🎁 Не думаешь — дал шаблон</h3>
+        <ul style="gap:.75rem">
+          <li class="small"><b>Структура</b> <span class="m">— слои, имена файлов, куда что класть</span></li>
+          <li class="small"><b>Инфраструктура</b> <span class="m">— конфиг, логирование, формат ошибок и ответа (envelope)</span></li>
+          <li class="small"><b>Сборка и транзакция</b> <span class="m">— DI собирает зависимости, сессия сама commit/rollback</span></li>
+          <li class="small"><b>Стиль и качество</b> <span class="m">— ruff / mypy / import-linter на pre-commit</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11: как развивается -->
+  <section class="slide">
+    <div class="kicker">Куда движемся</div>
+    <h2>Как шаблон живёт дальше<span class="dot">.</span></h2>
+    <div class="grid cards">
+      <div class="card">
+        <h3><span class="tag">main</span> Каркас</h3>
+        <p>Голый скелет: core + пустой <code>modules/</code> + health/ready. То, с чего стартует <b>каждый</b> сервис.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag">example-complex</span> Примеры</h3>
+        <p>Живые модули со всеми слоями. Справочник: «как выглядит готовый слайс». Копируешь оттуда.</p>
+      </div>
+    </div>
+    <ul style="margin-top:1.4rem">
+      <li><b>Добавить модуль:</b> <span class="m">скопировать слои из примера → подключить router в <code>main.py</code> → импорт models в <code>alembic/env.py</code> → дописать контракт в <code>.importlinter</code>.</span></li>
+      <li><b>Новый компонент</b> (брокер/кэш/S3): <span class="m">ленивый адаптер в <code>core/</code> + Settings. Шаблон растёт <b>вширь по компонентам</b>, не вглубь по веткам.</span></li>
+    </ul>
+  </section>
+
+  <!-- 12: реальный кейс -->
+  <section class="slide">
+    <div class="kicker">Шаблон в бою</div>
+    <h2>Кейс: chat-service-templated<span class="dot">.</span></h2>
+    <p class="lead" style="margin-top:0">Реальный сервис, адаптированный под шаблон. Доказывает, что каркас переносится на живой проект, а не только красив на бумаге.</p>
+    <div class="grid cards" style="margin-top:1rem">
+      <div class="card">
+        <h3>🔌 Что портировали из шаблона</h3>
+        <p>core-инфра (config, logging, ошибки, base_repository), структура <code>app/modules/</code>, alembic, набор проверок и pre-commit, Dockerfile.</p>
+      </div>
+      <div class="card">
+        <h3>📊 Что добавил сам сервис</h3>
+        <p>Модуль <code>reporting</code>: вытяжка трейсов из Langfuse → Excel-отчёты, job-раннер (<code>app/jobs</code>), Helm-чарт для k8s, cron-job.</p>
+      </div>
+    </div>
+    <p class="small" style="margin-top:1.3rem"><b class="green">Вывод:</b> бизнес-специфика живёт в своих модулях/слоях, а «скучная» инфраструктура и стиль приходят из шаблона неизменными.</p>
+  </section>
+
+  <!-- 13: финал -->
+  <section class="slide title-wrap">
+    <div class="kicker">С чего начать</div>
+    <h1>Возьми <span class="accent">main</span>,<br>подсмотри <span class="green">example-complex</span>,<br>держи зелёным DoD.</h1>
+    <div class="badge-row">
+      <span class="pill">uv run ruff check</span>
+      <span class="pill">uv run mypy app</span>
+      <span class="pill">uv run lint-imports</span>
+      <span class="pill">uv run pytest</span>
+    </div>
+    <p class="lead">Правила целиком — в <code>AGENTS.md</code>. Вопросы?</p>
+  </section>
+
+</div>
+
+<div class="bar"><i id="barFill"></i></div>
+<div class="counter"><span id="cur">1</span> / <span id="total">13</span></div>
+<div class="hint">← → / Space · F — fullscreen</div>
+<div class="nav" id="navTitle"></div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let i=0; const total=slides.length;
+  document.getElementById('total').textContent=total;
+  const titles=['Старт','Цели','Стек+DoD','Слайсы','Слои','DI','DI-тех','use_case/service','Ошибки','Чтение','Письмо','Развитие','Кейс','Финал'];
+  function show(n){
+    i=Math.max(0,Math.min(total-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    document.getElementById('cur').textContent=i+1;
+    document.getElementById('barFill').style.width=((i+1)/total*100)+'%';
+    document.getElementById('navTitle').textContent=titles[i]||'';
+  }
+  function next(){show(i+1)} function prev(){show(i-1)}
+  document.addEventListener('keydown',e=>{
+    if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();next()}
+    else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev()}
+    else if(e.key==='Home'){show(0)} else if(e.key==='End'){show(total-1)}
+    else if(e.key==='f'||e.key==='F'){
+      if(!document.fullscreenElement){document.documentElement.requestFullscreen?.()}
+      else{document.exitFullscreen?.()}
+    }
+  });
+  let sx=null;
+  document.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(sx===null)return; const dx=e.changedTouches[0].clientX-sx;
+    if(Math.abs(dx)>50){dx<0?next():prev()} sx=null;
+  });
+  document.getElementById('deck').addEventListener('click',e=>{
+    if(e.clientX > window.innerWidth*0.6) next();
+    else if(e.clientX < window.innerWidth*0.4) prev();
+  });
+  show(0);
+</script>
+</body>
+</html>
